@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { methodFor, namespaceFor } from "./names.js";
+import { clientNameFor, methodFor, namespaceFor } from "./names.js";
 
 describe("namespaceFor", () => {
   test.for<readonly [string, string]>([
@@ -107,5 +107,25 @@ describe("methodFor", () => {
 
   test("an override replaces the derived name", () => {
     expect(methodFor("ListEntityExports", "exports", "listForEntity")).toBe("listForEntity");
+  });
+});
+
+describe("clientNameFor", () => {
+  test.for<readonly [string, string]>([
+    ["bookings.v1", "BookingsClient"],
+    ["app2.v1", "App2Client"],
+    // Each word of a snake_case part is in upper camel case.
+    ["item_list.v1", "ItemListClient"],
+    ["acme.item_list.v1", "AcmeItemListClient"],
+    // A camel-case part splits into its words.
+    ["acme.XMLHttp.v1", "AcmeXmlHttpClient"],
+    // A pre-release version is dropped too.
+    ["bookings.v2beta1", "BookingsClient"],
+    // `view` only starts like a version, so it stays.
+    ["acme.view.v1", "AcmeViewClient"],
+    // The first part is never a version, even when it looks like one.
+    ["v1.v1", "V1Client"],
+  ])("%s -> %s", ([protoPackage, expected]) => {
+    expect(clientNameFor(protoPackage)).toBe(expected);
   });
 });

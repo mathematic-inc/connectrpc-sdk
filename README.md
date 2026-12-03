@@ -61,6 +61,10 @@ so the irregular resources English actually has come out right on their own:
 `PersonService` gives `people`, `ChildService` gives `children`, and
 `AnalyticsService` stays `analytics`.
 
+The client of a package takes the package name without its version, in upper
+camel case: `item_list.v1` gives `ItemListClient`, and `createItemListClient`
+in TypeScript.
+
 ## Overriding a derived name
 
 The derivation follows a schema's naming, which is occasionally not the

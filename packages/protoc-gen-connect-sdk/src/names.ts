@@ -27,11 +27,13 @@ export function words(name: string): string[] {
   );
 }
 
-/** Joins words as lower camel case, the casing every derived name is stored in. */
+/** Joins words as lower camel case, the casing of every namespace and method name. */
 export function lowerCamel(parts: readonly string[]): string {
-  return parts
-    .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join("");
+  return (parts[0] ?? "") + upperCamel(parts.slice(1));
+}
+
+export function upperCamel(parts: readonly string[]): string {
+  return parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
 }
 
 /**
@@ -103,4 +105,17 @@ export function methodFor(methodName: string, namespace: string, override?: stri
 /** Whether `parts` begins with every word of `prefix`, compared word by word. */
 function startsWithWords(parts: readonly string[], prefix: readonly string[]): boolean {
   return prefix.length > 0 && prefix.every((word, index) => parts[index] === word);
+}
+
+/**
+ * Drops version parts: a client is imported from a versioned path, so a
+ * version in its name would repeat it. The first part is never a version,
+ * because a version follows a name: `v1.v1` gives `V1Client`.
+ */
+export function clientNameFor(protoPackage: string): string {
+  const parts = protoPackage
+    .split(".")
+    .filter((part, index) => index === 0 || !/^v\d+(?:[a-z]\w*)?$/v.test(part))
+    .flatMap((part) => words(part));
+  return `${upperCamel(parts)}Client`;
 }

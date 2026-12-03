@@ -9,6 +9,7 @@
 import type { DescFile, DescMethod } from "@bufbuild/protobuf";
 import type { GeneratedFile, Schema } from "@bufbuild/protoplugin";
 
+import { clientNameFor } from "./names.js";
 import { findCollision, planNamespaces, type PlannedNamespace } from "./plan.js";
 
 /**
@@ -70,7 +71,7 @@ function generateFile(
   // without this generator knowing the difference between them.
   const client = f.import("Client", "@connectrpc/connect", true);
 
-  const name = sdkName(file);
+  const name = clientNameFor(file.proto.package);
   f.print();
   f.print(f.jsDoc(`The ${describe(file)}, grouped by resource.`));
   f.print(f.export("interface", name), " {");
@@ -146,17 +147,6 @@ function servicesOf(namespaces: readonly PlannedNamespace[]) {
 /** The local name holding one service's generated client. */
 function clientVar(serviceName: string): string {
   return `${serviceName.charAt(0).toLowerCase()}${serviceName.slice(1)}Client`;
-}
-
-/**
- * The exported interface name, from the proto package.
- *
- * Version segments are dropped because a client is imported from a versioned
- * path already, so including the version in its name would repeat it.
- */
-function sdkName(file: DescFile): string {
-  const parts = file.proto.package.split(".").filter((part) => !/^v\d+(?:[a-z]\w*)?$/v.test(part));
-  return `${parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")}Client`;
 }
 
 function describe(file: DescFile): string {
