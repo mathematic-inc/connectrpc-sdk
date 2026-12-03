@@ -118,12 +118,13 @@ export function pascalWord(word: string): string {
  * `item_list.v1` gives `ItemListClient`, and `acme.item_list.v1` gives
  * `AcmeItemListClient`. Version parts are dropped because a client is
  * imported from a versioned path already, so the version in its name would
- * repeat it.
+ * repeat it. The first part stays: it names the package, even when it looks
+ * like a version (`v1.v1` gives `V1Client`).
  */
 export function clientNameFor(protoPackage: string): string {
   const name = protoPackage
     .split(".")
-    .filter((part) => !/^v\d+(?:[a-z]\w*)?$/v.test(part))
+    .filter((part, index) => index === 0 || !/^v\d+(?:[a-z]\w*)?$/v.test(part))
     .flatMap((part) => part.split("_"))
     .map(pascalWord)
     .join("");

@@ -109,6 +109,8 @@ describe("clientNameFor", () => {
     ["bookings.v2beta1", "BookingsClient"],
     // `view` only starts like a version, so it stays.
     ["acme.view.v1", "AcmeViewClient"],
+    // The first part names the package, even when it looks like a version.
+    ["v1.v1", "V1Client"],
   ])("%s -> %s", ([protoPackage, expected]) => {
     expect(clientNameFor(protoPackage)).toBe(expected);
   });
