@@ -6,6 +6,40 @@ const rustParameter =
   "language=rust,service_path=crate::generated::service,message_path=crate::generated::messages";
 
 describe("generateRust", () => {
+  test("escapes the derived move method and links to it from move_byot", () => {
+    const source = generate(
+      "service WorkspaceService { rpc MoveWorkspace(Request) returns (Response); }",
+      { parameter: rustParameter },
+    );
+    expect(source).toContain("pub async fn r#move(");
+    expect(source).toContain(".move_workspace(request)");
+    expect(source).toContain("[`r#move`](Self::move)");
+    expect(source).toContain("pub async fn move_byot<");
+  });
+
+  test("adds an underscore to self and calls the stock self_ method", () => {
+    const source = generate(
+      "service WorkspaceService { rpc Self(stream Request) returns (Response); }",
+      { parameter: rustParameter },
+    );
+    expect(source).toContain("pub async fn self_(");
+    expect(source).toContain(".self_(requests)");
+    expect(source).toContain("[`self_`](Self::self_)");
+    expect(source).toContain("pub async fn self_byot<");
+  });
+
+  test("escapes the as namespace, service field and stock move method", () => {
+    const source = generate("service As { rpc Move(Request) returns (stream Response); }", {
+      parameter: rustParameter,
+    });
+    expect(source).toContain("pub fn r#as(&self) -> As<'_, T>");
+    expect(source).toContain("r#as: crate::generated::service::AsClient<T>");
+    expect(source).toContain("r#as: crate::generated::service::AsClient::new(");
+    expect(source).toContain("pub async fn r#move(");
+    expect(source).toContain("self.client.r#as.r#move(request).await");
+    expect(source).toContain("client.r#as().r#move(request)");
+  });
+
   test.each([
     {
       kind: "unary",

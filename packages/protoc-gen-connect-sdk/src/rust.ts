@@ -83,7 +83,7 @@ function generateFile(
   f.print("// Methods are grouped by the resource they act on, so a call reads as");
   f.print(
     "// `client.",
-    namespaces[0]?.name ?? "resources",
+    snakeIdent(namespaces[0]?.name ?? "resources"),
     "().",
     firstMethod(namespaces),
     "(request)`.",
@@ -101,7 +101,7 @@ function generateFile(
   for (const service of services) {
     f.print(
       "    ",
-      fieldName(service.name),
+      snakeIdent(service.name),
       ": ",
       options.servicePath,
       "::",
@@ -133,7 +133,7 @@ function generateFile(
   for (const service of services) {
     f.print(
       "            ",
-      fieldName(service.name),
+      snakeIdent(service.name),
       ": ",
       options.servicePath,
       "::",
@@ -152,7 +152,7 @@ function generateFile(
     f.print("    /// ", namespaceDoc(namespace));
     f.print(
       "    pub fn ",
-      snake(namespace.name),
+      snakeIdent(namespace.name),
       "(&self) -> ",
       groupName(namespace.name),
       "<'_, T> {",
@@ -194,13 +194,15 @@ function generateFile(
  */
 function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: RustOptions): void {
   const rustName = snake(name);
-  const delegate = snake(desc.name);
+  const methodIdent = rustIdent(rustName);
+  const serviceField = snakeIdent(desc.parent.name);
+  const delegate = snakeIdent(desc.name);
   const request = messagePath(desc.input, options);
   for (const line of docLines(desc)) {
     f.print("    /// ", line);
   }
   if (desc.methodKind === "server_streaming") {
-    f.print("    pub async fn ", rustName, "(");
+    f.print("    pub async fn ", methodIdent, "(");
     f.print("        &self,");
     f.print("        request: ", request, ",");
     f.print("    ) -> ::std::result::Result<");
@@ -211,7 +213,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
     );
     f.print("        ::connectrpc::ConnectError,");
     f.print("    > {");
-    f.print("        self.client.", fieldName(desc.parent.name), ".", delegate, "(request).await");
+    f.print("        self.client.", serviceField, ".", delegate, "(request).await");
     f.print("    }");
     printByot(f, rustName, desc, options, "server_streaming");
     return;
@@ -220,7 +222,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
   // so it takes an async request stream. The generated client has this shape;
   // matching it is what keeps the delegation a single call.
   if (desc.methodKind === "client_streaming") {
-    f.print("    pub async fn ", rustName, "(");
+    f.print("    pub async fn ", methodIdent, "(");
     f.print("        &self,");
     f.print("        requests: impl ::connectrpc::client::ClientRequestStream<", request, ">,");
     f.print(
@@ -230,7 +232,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
     );
     f.print("        Ok(self");
     f.print("            .client");
-    f.print("            .", fieldName(desc.parent.name));
+    f.print("            .", serviceField);
     f.print("            .", delegate, "(requests)");
     f.print("            .await?");
     f.print("            .into_owned())");
@@ -238,7 +240,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
     printByot(f, rustName, desc, options, "client_streaming");
     return;
   }
-  f.print("    pub async fn ", rustName, "(");
+  f.print("    pub async fn ", methodIdent, "(");
   f.print("        &self,");
   f.print("        request: ", request, ",");
   f.print(
@@ -248,7 +250,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
   );
   f.print("        Ok(self");
   f.print("            .client");
-  f.print("            .", fieldName(desc.parent.name));
+  f.print("            .", serviceField);
   f.print("            .", delegate, "(request)");
   f.print("            .await?");
   f.print("            .into_owned())");
@@ -275,8 +277,11 @@ function printByot(
   options: RustOptions,
   kind: "unary" | "server_streaming" | "client_streaming",
 ): void {
+  const ident = rustIdent(rustName);
+  // Rustdoc treats `#` in a link target as a URL fragment.
+  const target = ident.replace(/^r#/v, "");
   f.print();
-  f.print("    /// The [`", rustName, "`](Self::", rustName, ") call over caller-chosen types.");
+  f.print("    /// The [`", ident, "`](Self::", target, ") call over caller-chosen types.");
   f.print('    #[cfg(feature = "byot")]');
   if (kind === "server_streaming") {
     f.print("    pub async fn ", rustName, "_byot<Req, RespView>(");
@@ -390,17 +395,77 @@ function namespaceDoc(namespace: PlannedNamespace): string {
 }
 
 function firstMethod(namespaces: readonly PlannedNamespace[]): string {
-  return snake(namespaces[0]?.methods[0]?.name ?? "get");
+  return snakeIdent(namespaces[0]?.methods[0]?.name ?? "get");
 }
 
 function groupName(namespace: string): string {
-  return upperCamel(words(namespace));
+  return rustIdent(upperCamel(words(namespace)));
 }
 
-function fieldName(serviceName: string): string {
-  return snake(serviceName);
+function snakeIdent(name: string): string {
+  return rustIdent(snake(name));
 }
 
 function snake(name: string): string {
   return words(name).join("_");
+}
+
+// Rust 2024 strict and reserved keywords that permit a raw identifier.
+// https://doc.rust-lang.org/reference/keywords.html
+const rawKeywords = new Set([
+  "abstract",
+  "as",
+  "async",
+  "await",
+  "become",
+  "box",
+  "break",
+  "const",
+  "continue",
+  "do",
+  "dyn",
+  "else",
+  "enum",
+  "extern",
+  "false",
+  "final",
+  "fn",
+  "for",
+  "gen",
+  "if",
+  "impl",
+  "in",
+  "let",
+  "loop",
+  "macro",
+  "match",
+  "mod",
+  "move",
+  "mut",
+  "override",
+  "priv",
+  "pub",
+  "ref",
+  "return",
+  "static",
+  "struct",
+  "trait",
+  "true",
+  "try",
+  "type",
+  "typeof",
+  "unsafe",
+  "unsized",
+  "use",
+  "virtual",
+  "where",
+  "while",
+  "yield",
+]);
+
+function rustIdent(name: string): string {
+  if (name === "self" || name === "Self" || name === "super" || name === "crate") {
+    return `${name}_`;
+  }
+  return rawKeywords.has(name) ? `r#${name}` : name;
 }
