@@ -15,7 +15,7 @@ import { generateTypeScript } from "./typescript.js";
 
 const ecmaScriptPlugin = createEcmaScriptPlugin<RustOptions & { language: "typescript" | "rust" }>({
   name: "protoc-gen-connect-sdk",
-  version: "v0.1.0",
+  version: "v0.2.0", // x-release-please-version
   parseOptions(raw: readonly { readonly key: string; readonly value: string }[]) {
     let language: "typescript" | "rust" = "typescript";
     let servicePath = "";

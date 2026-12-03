@@ -8,6 +8,7 @@
       "release-type": "node",
       "include-component-in-tag": false,
       "extra-files": [
+        "src/plugin.ts",
         {
           "type": "json",
           "path": "/package-lock.json",
