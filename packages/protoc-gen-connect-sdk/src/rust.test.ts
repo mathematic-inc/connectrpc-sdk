@@ -1,9 +1,18 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, test } from "vitest";
 
 import { generate } from "./testing/generate.js";
 
 const rustParameter =
   "language=rust,service_path=crate::generated::service,message_path=crate::generated::messages";
+
+const annotationImports = {
+  "connectsdk/v1/annotations.proto": readFileSync(
+    new URL("../../../proto/connectsdk/v1/annotations.proto", import.meta.url),
+    "utf8",
+  ),
+};
 
 describe("generateRust", () => {
   test.each([
@@ -87,12 +96,53 @@ describe("generateRust", () => {
     const source = generate("service As { rpc Move(Request) returns (stream Response); }", {
       parameter: rustParameter,
     });
-    expect(source).toContain("pub fn r#as(&self) -> As<'_, T>");
+    expect(source).toContain("pub fn r#as(&self) -> self::As<'_, T>");
     expect(source).toContain("r#as: crate::generated::service::AsClient<T>");
     expect(source).toContain("r#as: crate::generated::service::AsClient::new(");
     expect(source).toContain("pub async fn r#move(");
     expect(source).toContain("self.client.r#as.r#move(request).await");
     expect(source).toContain("client.r#as().r#move(request)");
+  });
+
+  test("keeps the Transport and Config service fields separate from the BYOT fields", () => {
+    const source = generate("service Transport {} service Config {}", { parameter: rustParameter });
+    expect(source).toContain("transport: crate::generated::service::TransportClient<T>,");
+    expect(source).toContain("config: crate::generated::service::ConfigClient<T>,");
+    expect(source).toContain("__transport: T,");
+    expect(source).toContain("__config: ::connectrpc::client::ClientConfig,");
+    expect(source).toContain("__transport: transport.clone(),");
+    expect(source).toContain("__config: config.clone(),");
+  });
+
+  test("refuses a New namespace that would hide the client constructor", () => {
+    expect(() =>
+      generate(
+        `import "connectsdk/v1/annotations.proto";
+         service Items { option (connectsdk.v1.namespace) = "New"; }`,
+        { parameter: rustParameter, imports: annotationImports },
+      ),
+    ).toThrow(
+      'The client constructor and namespace "New" are both named "new". ' +
+        "Set option (connectsdk.v1.namespace) to a different name.",
+    );
+  });
+
+  test("resolves group T and the Clone and Send traits in the facade", () => {
+    const source = generate(
+      `import "connectsdk/v1/annotations.proto";
+       service First { option (connectsdk.v1.namespace) = "T"; }
+       service Second { option (connectsdk.v1.namespace) = "Clone"; }
+       service Third {
+         option (connectsdk.v1.namespace) = "Send";
+         rpc Get(Request) returns (Response);
+       }`,
+      { parameter: rustParameter, imports: annotationImports },
+    );
+    expect(source).toContain("pub fn t(&self) -> self::T<'_, T>");
+    expect(source).toContain("self::T { client: self }");
+    expect(source).toContain("impl<T> self::T<'_, T>");
+    expect(source).toContain("T: ::core::clone::Clone,");
+    expect(source).toContain("::buffa::view::MessageView<'static> + ::core::marker::Send,");
   });
 
   test.each([
@@ -133,8 +183,8 @@ describe("generateRust", () => {
       expect(source).toContain(
         [
           `        ::connectrpc::client::${call}(`,
-          "            &self.client.transport,",
-          "            &self.client.config,",
+          "            &self.client.__transport,",
+          "            &self.client.__config,",
           `            crate::generated::service::${spec}.with_origin(::connectrpc::SpecOrigin::Client),`,
           `            ${argument},`,
           "            ::connectrpc::client::CallOptions::default(),",

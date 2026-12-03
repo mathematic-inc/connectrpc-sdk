@@ -44,6 +44,12 @@ export function generateRust(schema: Schema<RustOptions>): void {
     }
     const namespaces = planNamespaces(services);
     for (const namespace of namespaces) {
+      if (snakeIdent(namespace.name) === "new") {
+        throw new Error(
+          `The client constructor and namespace "${namespace.name}" are both named "new". ` +
+            "Set option (connectsdk.v1.namespace) to a different name.",
+        );
+      }
       const collision = findCollision(namespace);
       if (collision !== undefined) {
         throw new Error(
@@ -113,9 +119,9 @@ function generateFile(
   // the byot methods — which call the transport directly with types the
   // schema does not name — need their own copy to reach.
   f.print('    #[cfg(feature = "byot")]');
-  f.print("    transport: T,");
+  f.print("    __transport: T,");
   f.print('    #[cfg(feature = "byot")]');
-  f.print("    config: ::connectrpc::client::ClientConfig,");
+  f.print("    __config: ::connectrpc::client::ClientConfig,");
   f.print("}");
   f.print();
 
@@ -127,7 +133,7 @@ function generateFile(
   f.print("    /// Creates a client over one transport and configuration.");
   f.print("    pub fn new(transport: T, config: ::connectrpc::client::ClientConfig) -> Self");
   f.print("    where");
-  f.print("        T: Clone,");
+  f.print("        T: ::core::clone::Clone,");
   f.print("    {");
   f.print("        Self {");
   for (const service of services) {
@@ -142,9 +148,9 @@ function generateFile(
     );
   }
   f.print('            #[cfg(feature = "byot")]');
-  f.print("            transport: transport.clone(),");
+  f.print("            __transport: transport.clone(),");
   f.print('            #[cfg(feature = "byot")]');
-  f.print("            config: config.clone(),");
+  f.print("            __config: config.clone(),");
   f.print("        }");
   f.print("    }");
   for (const namespace of namespaces) {
@@ -153,11 +159,11 @@ function generateFile(
     f.print(
       "    pub fn ",
       snakeIdent(namespace.name),
-      "(&self) -> ",
+      "(&self) -> self::",
       groupName(namespace.name),
       "<'_, T> {",
     );
-    f.print("        ", groupName(namespace.name), " { client: self }");
+    f.print("        self::", groupName(namespace.name), " { client: self }");
     f.print("    }");
   }
   f.print("}");
@@ -169,7 +175,7 @@ function generateFile(
     f.print("    client: &'c ", clientNameFor(pkg), "<T>,");
     f.print("}");
     f.print();
-    f.print("impl<T> ", groupName(namespace.name), "<'_, T>");
+    f.print("impl<T> self::", groupName(namespace.name), "<'_, T>");
     f.print("where");
     f.print("    T: ::connectrpc::client::ClientTransport,");
     f.print("    <T::ResponseBody as ::connectrpc::http_body::Body>::Error: ::std::fmt::Display,");
@@ -292,7 +298,7 @@ function printByot(
     );
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::core::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_server_stream(");
@@ -303,7 +309,7 @@ function printByot(
     f.print("    ) -> ::std::result::Result<RespView::Owned, ::connectrpc::ConnectError>");
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::core::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_client_stream::<_, _, RespView>(");
@@ -314,13 +320,13 @@ function printByot(
     f.print("    ) -> ::std::result::Result<RespView::Owned, ::connectrpc::ConnectError>");
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::core::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_unary::<_, _, RespView>(");
   }
-  f.print("            &self.client.transport,");
-  f.print("            &self.client.config,");
+  f.print("            &self.client.__transport,");
+  f.print("            &self.client.__config,");
   f.print(
     "            ",
     options.servicePath,
