@@ -30,6 +30,7 @@ sections {
                       "CodeGeneratorRequest",
                       "CodeGeneratorResponse_File",
                       "DescFile",
+                      "DescMessage",
                       "DescMethod",
                       "DescService",
                     )

@@ -33,6 +33,45 @@ describe("generateRust", () => {
     expect(source).toContain("pub async fn move_byot<");
   });
 
+  test("uses the parent module for a nested request, response and view", () => {
+    const source = generate(
+      `message Outer { message Inner {} }
+       service Items {
+         rpc Get(Outer.Inner) returns (Outer.Inner);
+         rpc Watch(Outer.Inner) returns (stream Outer.Inner);
+       }`,
+      { parameter: rustParameter },
+    );
+    expect(source).toContain("request: crate::generated::messages::outer::Inner,");
+    expect(source).toContain("Result<crate::generated::messages::outer::Inner,");
+    expect(source).toContain(
+      "crate::generated::messages::__buffa::view::outer::InnerView<'static>",
+    );
+  });
+
+  test("uses the extern package and escapes each nested message module", () => {
+    const type = "shared.v1.HTTP2API__Item.Type.Super.Inner";
+    const source = generate(
+      `import "shared.proto";
+       service Items {
+         rpc Get(${type}) returns (${type});
+         rpc Watch(${type}) returns (stream ${type});
+       }`,
+      {
+        parameter: `${rustParameter},extern_path=.shared.v1=::shared`,
+        imports: {
+          "shared.proto": `syntax = "proto3";
+            package shared.v1;
+            message HTTP2API__Item { message Type { message Super { message Inner {} } } }`,
+        },
+      },
+    );
+    const nested = "http2api__item::r#type::super_::Inner";
+    expect(source).toContain(`request: ::shared::${nested},`);
+    expect(source).toContain(`Result<::shared::${nested},`);
+    expect(source).toContain(`::shared::__buffa::view::${nested}View<'static>`);
+  });
+
   test("adds an underscore to self and calls the stock self_ method", () => {
     const source = generate(
       "service WorkspaceService { rpc Self(stream Request) returns (Response); }",
