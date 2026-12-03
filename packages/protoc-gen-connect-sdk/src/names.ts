@@ -64,6 +64,10 @@ export function namespaceFor(serviceName: string, override?: string): string {
  * already names is removed from what follows: `ListWorkspaces` leaves `list`,
  * and `ApproveExport` leaves `approve`.
  *
+ * `Batch` and the word after it are one verb, so `BatchGetWorkspaces` leaves
+ * `batchGet`. Where the resource follows `Batch`, `Batch` is the verb alone:
+ * `BatchWorkspaces` leaves `batch`.
+ *
  * Only a leading occurrence is removed, so `ListEntityExports` — which lists
  * the exports *of an entity* rather than a collection of entities — keeps
  * every word. Removing the resource wherever it appeared would name that
@@ -77,8 +81,8 @@ export function methodFor(methodName: string, namespace: string, override?: stri
     return override;
   }
   const parts = words(methodName);
-  const verb = parts.shift();
-  if (verb === undefined) {
+  const first = parts.shift();
+  if (first === undefined) {
     return lowerCamel(words(methodName));
   }
 
@@ -86,19 +90,27 @@ export function methodFor(methodName: string, namespace: string, override?: stri
   const last = resource.pop();
   // A namespace is plural, so a method naming one member of it is singular:
   // `workspaces` matches both `ListWorkspaces` and `GetWorkspace`.
-  const forms =
+  const forms: readonly (readonly string[])[] =
     last === undefined
       ? []
       : [...new Set([last, pluralize.singular(last)])].map((form) => [...resource, form]);
+
+  const verb = [first];
+  if (first === "batch" && !forms.some((form) => startsWithWords(parts, form))) {
+    const next = parts.shift();
+    if (next !== undefined) {
+      verb.push(next);
+    }
+  }
 
   for (const form of forms) {
     if (startsWithWords(parts, form)) {
       const rest = parts.slice(form.length);
       // `ListWorkspaces` reduces to the bare verb; anything left joins it.
-      return lowerCamel([verb, ...rest]);
+      return lowerCamel([...verb, ...rest]);
     }
   }
-  return lowerCamel([verb, ...parts]);
+  return lowerCamel([...verb, ...parts]);
 }
 
 /** Whether `parts` begins with every word of `prefix`, compared word by word. */

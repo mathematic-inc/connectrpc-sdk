@@ -33,8 +33,13 @@ and each method drops the resource its namespace already names:
 | `WorkspaceService.ListWorkspaces`       | `workspaces.list`        |
 | `WorkspaceService.CreateWorkspace`      | `workspaces.create`      |
 | `WorkspaceService.GetWorkspaceOverview` | `workspaces.getOverview` |
+| `WorkspaceService.BatchGetWorkspaces`   | `workspaces.batchGet`    |
 | `ExportService.ListExportRuns`          | `exports.listRuns`       |
 | `AccountService.GetAccountStatus`       | `accounts.getStatus`     |
+
+`Batch` and the word after it make one verb, so `BatchGetWorkspaces` reads as
+`batchGet`. Where the resource follows `Batch`, `Batch` is the verb alone:
+`WorkspaceService.BatchWorkspaces` reads as `workspaces.batch`.
 
 Two rules keep it from over-reaching.
 
