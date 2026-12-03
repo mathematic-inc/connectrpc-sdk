@@ -195,6 +195,7 @@ function generateFile(
 function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: RustOptions): void {
   const rustName = snake(name);
   const methodIdent = rustIdent(rustName);
+  const serviceField = snakeIdent(desc.parent.name);
   const delegate = snakeIdent(desc.name);
   const request = messagePath(desc.input, options);
   for (const line of docLines(desc)) {
@@ -212,7 +213,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
     );
     f.print("        ::connectrpc::ConnectError,");
     f.print("    > {");
-    f.print("        self.client.", snakeIdent(desc.parent.name), ".", delegate, "(request).await");
+    f.print("        self.client.", serviceField, ".", delegate, "(request).await");
     f.print("    }");
     printByot(f, rustName, desc, options, "server_streaming");
     return;
@@ -231,7 +232,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
     );
     f.print("        Ok(self");
     f.print("            .client");
-    f.print("            .", snakeIdent(desc.parent.name));
+    f.print("            .", serviceField);
     f.print("            .", delegate, "(requests)");
     f.print("            .await?");
     f.print("            .into_owned())");
@@ -249,7 +250,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
   );
   f.print("        Ok(self");
   f.print("            .client");
-  f.print("            .", snakeIdent(desc.parent.name));
+  f.print("            .", serviceField);
   f.print("            .", delegate, "(request)");
   f.print("            .await?");
   f.print("            .into_owned())");
