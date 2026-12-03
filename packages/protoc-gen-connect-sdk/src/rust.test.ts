@@ -6,6 +6,22 @@ const rustParameter =
   "language=rust,service_path=crate::generated::service,message_path=crate::generated::messages";
 
 describe("generateRust", () => {
+  test.each([
+    ["IAMPolicy", "IamPolicyClient", "IAM_POLICY"],
+    ["HTTPService", "HttpServiceClient", "HTTP_SERVICE"],
+    ["XMLHttpRequest", "XmlHttpRequestClient", "XML_HTTP_REQUEST"],
+    ["as", "AsClient", "AS"],
+    ["SHA256RPC", "Sha256rpcClient", "SHA256RPC"],
+  ])("delegates %s to %s", (service, client, spec) => {
+    const source = generate(`service ${service} { rpc MD5RPC(Request) returns (Response); }`, {
+      parameter: rustParameter,
+    });
+    expect(source).toContain(`crate::generated::service::${client}<T>,`);
+    expect(source).toContain(`crate::generated::service::${client}::new(`);
+    expect(source).toContain(".md5rpc(request)");
+    expect(source).toContain(`crate::generated::service::${spec}_MD5RPC_SPEC.with_origin(`);
+  });
+
   test("escapes the derived move method and links to it from move_byot", () => {
     const source = generate(
       "service WorkspaceService { rpc MoveWorkspace(Request) returns (Response); }",

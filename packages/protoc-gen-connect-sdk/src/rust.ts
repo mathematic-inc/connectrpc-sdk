@@ -105,8 +105,8 @@ function generateFile(
       ": ",
       options.servicePath,
       "::",
-      service.name,
-      "Client<T>,",
+      stockClientName(service.name),
+      "<T>,",
     );
   }
   // The generated clients keep their transport and configuration private, so
@@ -137,8 +137,8 @@ function generateFile(
       ": ",
       options.servicePath,
       "::",
-      service.name,
-      "Client::new(transport.clone(), config.clone()),",
+      stockClientName(service.name),
+      "::new(transport.clone(), config.clone()),",
     );
   }
   f.print('            #[cfg(feature = "byot")]');
@@ -196,7 +196,7 @@ function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: 
   const rustName = snake(name);
   const methodIdent = rustIdent(rustName);
   const serviceField = snakeIdent(desc.parent.name);
-  const delegate = snakeIdent(desc.name);
+  const delegate = rustIdent(stockSnake(desc.name));
   const request = messagePath(desc.input, options);
   for (const line of docLines(desc)) {
     f.print("    /// ", line);
@@ -340,9 +340,20 @@ function printByot(
   f.print("    }");
 }
 
+// Connect Rust uses heck. Digits retain the case of the preceding letter in a word.
+const heckBoundary = /[\s_]+|(?=[A-Z])(?<=[a-z]\d*)|(?=[A-Z][a-z])(?<=[A-Z]\d*)/v;
+
+function stockClientName(name: string): string {
+  return `${upperCamel(words(name, heckBoundary))}Client`;
+}
+
+function stockSnake(name: string): string {
+  return words(name, heckBoundary).join("_");
+}
+
 /** The generated method spec preserves streaming and idempotency metadata. */
 function methodSpecConst(serviceName: string, methodName: string): string {
-  return `${snake(serviceName).toUpperCase()}_${snake(methodName).toUpperCase()}_SPEC`;
+  return `${stockSnake(serviceName).toUpperCase()}_${stockSnake(methodName).toUpperCase()}_SPEC`;
 }
 
 /**
