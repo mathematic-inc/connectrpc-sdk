@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.1.6...v0.2.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* **names:** name the client of a snake_case package in upper camel case ([#62](https://github.com/mathematic-inc/connectrpc-sdk/issues/62))
+* **names:** name batch methods without their resource ([#61](https://github.com/mathematic-inc/connectrpc-sdk/issues/61))
+
+### Bug Fixes
+
+* **names:** Name batch methods without their resource ([#61](https://github.com/mathematic-inc/connectrpc-sdk/issues/61)) ([d0c9936](https://github.com/mathematic-inc/connectrpc-sdk/commit/d0c9936c80199d3bfc78f0e43840d7c1a85398c3))
+* **names:** Name the client of a snake_case package in upper camel case ([#62](https://github.com/mathematic-inc/connectrpc-sdk/issues/62)) ([2dd143e](https://github.com/mathematic-inc/connectrpc-sdk/commit/2dd143edafc60ef8fb916760dbeee77187251325))
+
 ## [0.1.6](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.1.5...v0.1.6) (2026-11-07)
 
 
