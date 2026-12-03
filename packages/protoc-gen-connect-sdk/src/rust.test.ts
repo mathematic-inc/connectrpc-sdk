@@ -13,11 +13,11 @@ import { plugin } from "./plugin.js";
  * from proto text, because the method kind is read off the descriptor; a
  * hand-built literal would not carry it.
  */
-function generate(body: string): string {
+function generate(body: string, protoPackage = "test.v1"): string {
   const file = compileFile(
     `
       syntax = "proto3";
-      package test.v1;
+      package ${protoPackage};
 
       message Request {}
       message Response {}
@@ -123,5 +123,17 @@ describe("generateRust", () => {
     `);
     expect(source).toContain("::connectrpc::client::ServerStream<T::ResponseBody,");
     expect(source).toContain("::connectrpc::client::call_server_stream(");
+  });
+
+  test("names the client of a snake_case package in upper camel case", () => {
+    const source = generate(
+      `
+      service WorkspaceService {
+        rpc GetWorkspace(Request) returns (Response);
+      }
+    `,
+      "item_list.v1",
+    );
+    expect(source).toContain("pub struct ItemListClient<T> {");
   });
 });

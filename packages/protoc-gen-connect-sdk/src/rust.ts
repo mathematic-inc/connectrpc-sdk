@@ -15,7 +15,7 @@ import type { DescFile, DescMethod } from "@bufbuild/protobuf";
 import type { GeneratedFile, Schema } from "@bufbuild/protoplugin";
 import { getComments } from "@bufbuild/protoplugin";
 
-import { words } from "./names.js";
+import { clientNameFor, pascalWord, words } from "./names.js";
 import { findCollision, planNamespaces, type PlannedNamespace } from "./plan.js";
 
 /** Where the messages and clients this SDK delegates to were generated. */
@@ -97,7 +97,7 @@ function generateFile(
   f.print("/// Generic over the transport, so the same client serves an HTTP connection,");
   f.print("/// an in-process service, or a test double.");
   f.print("#[derive(Clone)]");
-  f.print("pub struct ", clientName(pkg), "<T> {");
+  f.print("pub struct ", clientNameFor(pkg), "<T> {");
   for (const service of services) {
     f.print(
       "    ",
@@ -119,7 +119,7 @@ function generateFile(
   f.print("}");
   f.print();
 
-  f.print("impl<T> ", clientName(pkg), "<T>");
+  f.print("impl<T> ", clientNameFor(pkg), "<T>");
   f.print("where");
   f.print("    T: ::connectrpc::client::ClientTransport,");
   f.print("    <T::ResponseBody as ::connectrpc::http_body::Body>::Error: ::std::fmt::Display,");
@@ -166,7 +166,7 @@ function generateFile(
     f.print();
     f.print("/// ", namespaceDoc(namespace));
     f.print("pub struct ", groupName(namespace.name), "<'c, T> {");
-    f.print("    client: &'c ", clientName(pkg), "<T>,");
+    f.print("    client: &'c ", clientNameFor(pkg), "<T>,");
     f.print("}");
     f.print();
     f.print("impl<T> ", groupName(namespace.name), "<'_, T>");
@@ -393,22 +393,12 @@ function firstMethod(namespaces: readonly PlannedNamespace[]): string {
   return snake(namespaces[0]?.methods[0]?.name ?? "get");
 }
 
-/** Drops version segments because the versioned import path already carries them. */
-function clientName(pkg: string): string {
-  const parts = pkg.split(".").filter((part) => !/^v\d+(?:[a-z]\w*)?$/v.test(part));
-  return `${parts.map(pascalWord).join("")}Client`;
-}
-
 function groupName(namespace: string): string {
   return words(namespace).map(pascalWord).join("");
 }
 
 function fieldName(serviceName: string): string {
   return snake(serviceName);
-}
-
-function pascalWord(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function snake(name: string): string {

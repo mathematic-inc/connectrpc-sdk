@@ -105,3 +105,27 @@ export function methodFor(methodName: string, namespace: string, override?: stri
 function startsWithWords(parts: readonly string[], prefix: readonly string[]): boolean {
   return prefix.length > 0 && prefix.every((word, index) => parts[index] === word);
 }
+
+/** Upper-cases the first letter of a word and leaves the rest as it is. */
+export function pascalWord(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * The name of the client of a proto package: its parts in upper camel case,
+ * then `Client`.
+ *
+ * `item_list.v1` gives `ItemListClient`, and `acme.item_list.v1` gives
+ * `AcmeItemListClient`. Version parts are dropped because a client is
+ * imported from a versioned path already, so the version in its name would
+ * repeat it.
+ */
+export function clientNameFor(protoPackage: string): string {
+  const name = protoPackage
+    .split(".")
+    .filter((part) => !/^v\d+(?:[a-z]\w*)?$/v.test(part))
+    .flatMap((part) => part.split("_"))
+    .map(pascalWord)
+    .join("");
+  return `${name}Client`;
+}
