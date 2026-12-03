@@ -33,6 +33,7 @@ and each method drops the resource its namespace already names:
 | `WorkspaceService.ListWorkspaces`       | `workspaces.list`        |
 | `WorkspaceService.CreateWorkspace`      | `workspaces.create`      |
 | `WorkspaceService.GetWorkspaceOverview` | `workspaces.getOverview` |
+| `WorkspaceService.BatchGetWorkspaces`   | `workspaces.batchGet`    |
 | `ExportService.ListExportRuns`          | `exports.listRuns`       |
 | `AccountService.GetAccountStatus`       | `accounts.getStatus`     |
 
@@ -49,6 +50,11 @@ would name it `exports.listEntity`, which reads as listing entities.
 Matching is on whole words, not substrings, so
 `AccountService.ListAccountingPeriods` derives `listAccountingPeriods` rather
 than `listingPeriods`.
+
+Batch methods are named `Batch`, a verb and the resource
+([AIP-231](https://google.aip.dev/231)), so `Batch` and the next word are one
+verb. Where the resource follows `Batch`, `Batch` is the verb alone:
+`WorkspaceService.BatchWorkspaces` reads as `workspaces.batch`.
 
 Pluralization comes from [`pluralize`](https://www.npmjs.com/package/pluralize),
 so the irregular resources English actually has come out right on their own:

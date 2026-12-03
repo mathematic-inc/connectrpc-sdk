@@ -87,6 +87,18 @@ describe("methodFor", () => {
     expect(methodFor(method, namespace)).toBe(expected);
   });
 
+  test.for<readonly [string, string, string]>([
+    ["BatchGetWorkspaces", "workspaces", "batchGet"],
+    ["BatchCreateWorkspaces", "workspaces", "batchCreate"],
+    ["BatchDeleteWorkspaces", "workspaces", "batchDelete"],
+    // What remains after the resource joins the verb.
+    ["BatchGetWorkspaceFlags", "workspaces", "batchGetFlags"],
+    ["BatchWorkspaces", "workspaces", "batch"],
+    ["Batch", "workspaces", "batch"],
+  ])("%s in %s -> %s", ([method, namespace, expected]) => {
+    expect(methodFor(method, namespace)).toBe(expected);
+  });
+
   test("matches whole words, not substrings", () => {
     // `Accounting` starts with `account`; a substring match would leave
     // `listingPeriods`.
