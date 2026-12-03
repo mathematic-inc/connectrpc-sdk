@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.2.0...v0.2.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* Report the released plugin version ([#65](https://github.com/mathematic-inc/connectrpc-sdk/issues/65)) ([4f6d71d](https://github.com/mathematic-inc/connectrpc-sdk/commit/4f6d71dfb8e656ea18c1ee825f1bedbab274ecfe))
+* **rust:** Escape keywords in facade names ([#64](https://github.com/mathematic-inc/connectrpc-sdk/issues/64)) ([d0a9566](https://github.com/mathematic-inc/connectrpc-sdk/commit/d0a9566abbdf56b59eae96ea3d0c37386cfe0437))
+
 ## [0.2.0](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.1.6...v0.2.0) (2026-12-03)
 
 
