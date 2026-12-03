@@ -64,9 +64,8 @@ export function namespaceFor(serviceName: string, override?: string): string {
  * already names is removed from what follows: `ListWorkspaces` leaves `list`,
  * and `ApproveExport` leaves `approve`.
  *
- * `Batch` and the word after it are one verb, so `BatchGetWorkspaces` leaves
- * `batchGet`. Where the resource follows `Batch`, `Batch` is the verb alone:
- * `BatchWorkspaces` leaves `batch`.
+ * AIP-231 names a batch method `Batch`, a verb and the resource
+ * (https://google.aip.dev/231), so `Batch` takes the next word into its verb.
  *
  * Only a leading occurrence is removed, so `ListEntityExports` — which lists
  * the exports *of an entity* rather than a collection of entities — keeps
@@ -81,10 +80,7 @@ export function methodFor(methodName: string, namespace: string, override?: stri
     return override;
   }
   const parts = words(methodName);
-  const first = parts.shift();
-  if (first === undefined) {
-    return lowerCamel(words(methodName));
-  }
+  const verb = parts.splice(0, 1);
 
   const resource = words(namespace);
   const last = resource.pop();
@@ -95,22 +91,13 @@ export function methodFor(methodName: string, namespace: string, override?: stri
       ? []
       : [...new Set([last, pluralize.singular(last)])].map((form) => [...resource, form]);
 
-  const verb = [first];
-  if (first === "batch" && !forms.some((form) => startsWithWords(parts, form))) {
-    const next = parts.shift();
-    if (next !== undefined) {
-      verb.push(next);
-    }
-  }
+  const resourceForm = (afterVerb: readonly string[]) =>
+    forms.find((form) => startsWithWords(afterVerb, form));
 
-  for (const form of forms) {
-    if (startsWithWords(parts, form)) {
-      const rest = parts.slice(form.length);
-      // `ListWorkspaces` reduces to the bare verb; anything left joins it.
-      return lowerCamel([...verb, ...rest]);
-    }
+  if (verb[0] === "batch" && resourceForm(parts) === undefined) {
+    verb.push(...parts.splice(0, 1));
   }
-  return lowerCamel([...verb, ...parts]);
+  return lowerCamel([...verb, ...parts.slice(resourceForm(parts)?.length ?? 0)]);
 }
 
 /** Whether `parts` begins with every word of `prefix`, compared word by word. */
