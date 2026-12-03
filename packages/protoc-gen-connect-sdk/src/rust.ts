@@ -15,7 +15,7 @@ import type { DescFile, DescMethod } from "@bufbuild/protobuf";
 import type { GeneratedFile, Schema } from "@bufbuild/protoplugin";
 import { getComments } from "@bufbuild/protoplugin";
 
-import { clientNameFor, pascalWord, words } from "./names.js";
+import { clientNameFor, upperCamel, words } from "./names.js";
 import { findCollision, planNamespaces, type PlannedNamespace } from "./plan.js";
 
 /** Where the messages and clients this SDK delegates to were generated. */
@@ -394,7 +394,7 @@ function firstMethod(namespaces: readonly PlannedNamespace[]): string {
 }
 
 function groupName(namespace: string): string {
-  return words(namespace).map(pascalWord).join("");
+  return upperCamel(words(namespace));
 }
 
 function fieldName(serviceName: string): string {

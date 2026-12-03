@@ -27,11 +27,13 @@ export function words(name: string): string[] {
   );
 }
 
-/** Joins words as lower camel case, the casing every derived name is stored in. */
+/** Joins words as lower camel case, the casing of every namespace and method name. */
 export function lowerCamel(parts: readonly string[]): string {
-  return parts
-    .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join("");
+  return (parts[0] ?? "") + upperCamel(parts.slice(1));
+}
+
+export function upperCamel(parts: readonly string[]): string {
+  return parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
 }
 
 /**
@@ -106,27 +108,15 @@ function startsWithWords(parts: readonly string[], prefix: readonly string[]): b
   return prefix.length > 0 && prefix.every((word, index) => parts[index] === word);
 }
 
-/** Upper-cases the first letter of a word and leaves the rest as it is. */
-export function pascalWord(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
 /**
- * The name of the client of a proto package: its parts in upper camel case,
- * then `Client`.
- *
- * `item_list.v1` gives `ItemListClient`, and `acme.item_list.v1` gives
- * `AcmeItemListClient`. Version parts are dropped because a client is
- * imported from a versioned path already, so the version in its name would
- * repeat it. The first part stays: it names the package, even when it looks
- * like a version (`v1.v1` gives `V1Client`).
+ * Drops version parts: a client is imported from a versioned path, so a
+ * version in its name would repeat it. The first part is never a version,
+ * because a version follows a name: `v1.v1` gives `V1Client`.
  */
 export function clientNameFor(protoPackage: string): string {
-  const name = protoPackage
+  const parts = protoPackage
     .split(".")
     .filter((part, index) => index === 0 || !/^v\d+(?:[a-z]\w*)?$/v.test(part))
-    .flatMap((part) => part.split("_"))
-    .map(pascalWord)
-    .join("");
-  return `${name}Client`;
+    .flatMap((part) => words(part));
+  return `${upperCamel(parts)}Client`;
 }
