@@ -64,6 +64,9 @@ export function namespaceFor(serviceName: string, override?: string): string {
  * already names is removed from what follows: `ListWorkspaces` leaves `list`,
  * and `ApproveExport` leaves `approve`.
  *
+ * AIP-231 names a batch method `Batch`, a verb and the resource
+ * (https://google.aip.dev/231), so `Batch` takes the next word into its verb.
+ *
  * Only a leading occurrence is removed, so `ListEntityExports` — which lists
  * the exports *of an entity* rather than a collection of entities — keeps
  * every word. Removing the resource wherever it appeared would name that
@@ -77,28 +80,24 @@ export function methodFor(methodName: string, namespace: string, override?: stri
     return override;
   }
   const parts = words(methodName);
-  const verb = parts.shift();
-  if (verb === undefined) {
-    return lowerCamel(words(methodName));
-  }
+  const verb = parts.splice(0, 1);
 
   const resource = words(namespace);
   const last = resource.pop();
   // A namespace is plural, so a method naming one member of it is singular:
   // `workspaces` matches both `ListWorkspaces` and `GetWorkspace`.
-  const forms =
+  const forms: readonly (readonly string[])[] =
     last === undefined
       ? []
       : [...new Set([last, pluralize.singular(last)])].map((form) => [...resource, form]);
 
-  for (const form of forms) {
-    if (startsWithWords(parts, form)) {
-      const rest = parts.slice(form.length);
-      // `ListWorkspaces` reduces to the bare verb; anything left joins it.
-      return lowerCamel([verb, ...rest]);
-    }
+  const resourceForm = (afterVerb: readonly string[]) =>
+    forms.find((form) => startsWithWords(afterVerb, form));
+
+  if (verb[0] === "batch" && resourceForm(parts) === undefined) {
+    verb.push(...parts.splice(0, 1));
   }
-  return lowerCamel([verb, ...parts]);
+  return lowerCamel([...verb, ...parts.slice(resourceForm(parts)?.length ?? 0)]);
 }
 
 /** Whether `parts` begins with every word of `prefix`, compared word by word. */
