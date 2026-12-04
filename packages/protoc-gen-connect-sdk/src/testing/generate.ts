@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { CodeGeneratorRequestSchema } from "@bufbuild/protobuf/wkt";
-import { compileFile } from "@bufbuild/protocompile";
+import { compileFiles } from "@bufbuild/protocompile";
 
 import { plugin } from "../plugin.js";
 
@@ -15,10 +15,17 @@ export function generate(
   {
     parameter,
     protoPackage = "test.v1",
-  }: { readonly parameter: string; readonly protoPackage?: string },
+    imports,
+  }: {
+    readonly parameter: string;
+    readonly protoPackage?: string;
+    readonly imports?: Readonly<Record<string, string>>;
+  },
 ): string {
-  const file = compileFile(
-    `
+  const input = "input.proto";
+  const registry = compileFiles({
+    ...imports,
+    [input]: `
       syntax = "proto3";
       package ${protoPackage};
 
@@ -27,13 +34,13 @@ export function generate(
 
       ${body}
     `,
-  );
+  });
   const response = plugin.run(
     create(CodeGeneratorRequestSchema, {
-      fileToGenerate: [file.proto.name],
+      fileToGenerate: [input],
       parameter,
-      protoFile: [file.proto],
-      sourceFileDescriptors: [file.proto],
+      protoFile: [...registry.files].map((file) => file.proto),
+      sourceFileDescriptors: [registry.getFile(input)!.proto],
     }),
   );
   if (response.error !== undefined && response.error !== "") {

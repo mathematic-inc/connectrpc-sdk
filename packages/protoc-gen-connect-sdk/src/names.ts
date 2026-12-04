@@ -14,17 +14,14 @@
 
 import pluralize from "pluralize";
 
+const wordBoundary = /[\s_]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/v;
+
 /** Splits an identifier into its words, lower-cased. */
-export function words(name: string): string[] {
-  return (
-    name
-      // `ExportRunID` splits after `Run` and keeps `ID` whole.
-      .replaceAll(/([a-z0-9])([A-Z])/gv, "$1 $2")
-      .replaceAll(/([A-Z]+)([A-Z][a-z])/gv, "$1 $2")
-      .split(/[\s_]+/v)
-      .filter((word) => word !== "")
-      .map((word) => word.toLowerCase())
-  );
+export function words(name: string, boundary: Readonly<RegExp> = wordBoundary): string[] {
+  return name
+    .split(boundary)
+    .filter((word) => word !== "")
+    .map((word) => word.toLowerCase());
 }
 
 /** Joins words as lower camel case, the casing of every namespace and method name. */

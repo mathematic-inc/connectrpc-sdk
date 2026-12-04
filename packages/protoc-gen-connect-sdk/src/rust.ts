@@ -11,7 +11,7 @@
  * costs nothing and borrows rather than clones.
  */
 
-import type { DescFile, DescMethod } from "@bufbuild/protobuf";
+import type { DescFile, DescMessage, DescMethod } from "@bufbuild/protobuf";
 import type { GeneratedFile, Schema } from "@bufbuild/protoplugin";
 import { getComments } from "@bufbuild/protoplugin";
 
@@ -43,12 +43,42 @@ export function generateRust(schema: Schema<RustOptions>): void {
       continue;
     }
     const namespaces = planNamespaces(services);
+    const groups = new Map<string, string>();
     for (const namespace of namespaces) {
+      if (snakeIdent(namespace.name) === "new") {
+        throw new Error(
+          `The client constructor and namespace "${namespace.name}" are both named "new". ` +
+            "Set option (connectsdk.v1.namespace) to a different name.",
+        );
+      }
+      const group = groupName(namespace.name);
+      if (group === clientNameFor(pkg)) {
+        throw new Error(
+          `The client and namespace "${namespace.name}" are both named "${group}". ` +
+            "Set option (connectsdk.v1.namespace) to a different name.",
+        );
+      }
+      const earlier = groups.get(group);
+      if (earlier !== undefined) {
+        throw new Error(
+          `Namespaces "${earlier}" and "${namespace.name}" are both named "${group}". ` +
+            "Set option (connectsdk.v1.namespace) on one of them.",
+        );
+      }
+      groups.set(group, namespace.name);
       const collision = findCollision(namespace);
       if (collision !== undefined) {
         throw new Error(
           `Two methods in "${namespace.name}" are both named "${collision}". ` +
             `Set option (connectsdk.v1.method) on one of them.`,
+        );
+      }
+      const rustCollision = findRustCollision(namespace);
+      if (rustCollision !== undefined) {
+        const [first, second, ident] = rustCollision;
+        throw new Error(
+          `Methods "${first}" and "${second}" in "${namespace.name}" both generate the Rust method "${ident}". ` +
+            "Set option (connectsdk.v1.method) on one of them.",
         );
       }
     }
@@ -64,6 +94,26 @@ function groupByPackage(files: readonly DescFile[]): Map<string, DescFile[]> {
     packages.set(file.proto.package, group);
   }
   return packages;
+}
+
+/** Reports two methods that generate one Rust method, `_byot` twins included. */
+function findRustCollision(
+  namespace: PlannedNamespace,
+): readonly [first: string, second: string, ident: string] | undefined {
+  const seen = new Map<string, string>();
+  for (const method of namespace.methods) {
+    const idents = [snake(method.name), `${snake(method.name)}_byot`];
+    for (const ident of idents) {
+      const first = seen.get(ident);
+      if (first !== undefined) {
+        return [first, method.name, ident];
+      }
+    }
+    for (const ident of idents) {
+      seen.set(ident, method.name);
+    }
+  }
+  return undefined;
 }
 
 function generateFile(
@@ -101,21 +151,21 @@ function generateFile(
   for (const service of services) {
     f.print(
       "    ",
-      snakeIdent(service.name),
+      clientField(service.name),
       ": ",
       options.servicePath,
       "::",
-      service.name,
-      "Client<T>,",
+      stockClientName(service.name),
+      "<T>,",
     );
   }
   // The generated clients keep their transport and configuration private, so
   // the byot methods — which call the transport directly with types the
   // schema does not name — need their own copy to reach.
   f.print('    #[cfg(feature = "byot")]');
-  f.print("    transport: T,");
+  f.print("    __transport: T,");
   f.print('    #[cfg(feature = "byot")]');
-  f.print("    config: ::connectrpc::client::ClientConfig,");
+  f.print("    __config: ::connectrpc::client::ClientConfig,");
   f.print("}");
   f.print();
 
@@ -127,24 +177,24 @@ function generateFile(
   f.print("    /// Creates a client over one transport and configuration.");
   f.print("    pub fn new(transport: T, config: ::connectrpc::client::ClientConfig) -> Self");
   f.print("    where");
-  f.print("        T: Clone,");
+  f.print("        T: ::std::clone::Clone,");
   f.print("    {");
   f.print("        Self {");
   for (const service of services) {
     f.print(
       "            ",
-      snakeIdent(service.name),
+      clientField(service.name),
       ": ",
       options.servicePath,
       "::",
-      service.name,
-      "Client::new(transport.clone(), config.clone()),",
+      stockClientName(service.name),
+      "::new(transport.clone(), config.clone()),",
     );
   }
   f.print('            #[cfg(feature = "byot")]');
-  f.print("            transport: transport.clone(),");
+  f.print("            __transport: transport.clone(),");
   f.print('            #[cfg(feature = "byot")]');
-  f.print("            config: config.clone(),");
+  f.print("            __config: config.clone(),");
   f.print("        }");
   f.print("    }");
   for (const namespace of namespaces) {
@@ -153,11 +203,11 @@ function generateFile(
     f.print(
       "    pub fn ",
       snakeIdent(namespace.name),
-      "(&self) -> ",
+      "(&self) -> self::",
       groupName(namespace.name),
       "<'_, T> {",
     );
-    f.print("        ", groupName(namespace.name), " { client: self }");
+    f.print("        self::", groupName(namespace.name), " { client: self }");
     f.print("    }");
   }
   f.print("}");
@@ -169,7 +219,7 @@ function generateFile(
     f.print("    client: &'c ", clientNameFor(pkg), "<T>,");
     f.print("}");
     f.print();
-    f.print("impl<T> ", groupName(namespace.name), "<'_, T>");
+    f.print("impl<T> self::", groupName(namespace.name), "<'_, T>");
     f.print("where");
     f.print("    T: ::connectrpc::client::ClientTransport,");
     f.print("    <T::ResponseBody as ::connectrpc::http_body::Body>::Error: ::std::fmt::Display,");
@@ -195,8 +245,8 @@ function generateFile(
 function printMethod(f: GeneratedFile, name: string, desc: DescMethod, options: RustOptions): void {
   const rustName = snake(name);
   const methodIdent = rustIdent(rustName);
-  const serviceField = snakeIdent(desc.parent.name);
-  const delegate = snakeIdent(desc.name);
+  const serviceField = clientField(desc.parent.name);
+  const delegate = rustIdent(heckSnake(desc.name));
   const request = messagePath(desc.input, options);
   for (const line of docLines(desc)) {
     f.print("    /// ", line);
@@ -292,7 +342,7 @@ function printByot(
     );
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::std::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_server_stream(");
@@ -303,7 +353,7 @@ function printByot(
     f.print("    ) -> ::std::result::Result<RespView::Owned, ::connectrpc::ConnectError>");
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::std::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_client_stream::<_, _, RespView>(");
@@ -314,13 +364,13 @@ function printByot(
     f.print("    ) -> ::std::result::Result<RespView::Owned, ::connectrpc::ConnectError>");
     f.print("    where");
     f.print("        Req: ::buffa::Message + ::connectrpc::JsonSerialize,");
-    f.print("        RespView: ::buffa::view::MessageView<'static> + Send,");
+    f.print("        RespView: ::buffa::view::MessageView<'static> + ::std::marker::Send,");
     f.print("        RespView::Owned: ::buffa::Message + ::connectrpc::JsonDeserialize,");
     f.print("    {");
     f.print("        ::connectrpc::client::call_unary::<_, _, RespView>(");
   }
-  f.print("            &self.client.transport,");
-  f.print("            &self.client.config,");
+  f.print("            &self.client.__transport,");
+  f.print("            &self.client.__config,");
   f.print(
     "            ",
     options.servicePath,
@@ -340,39 +390,54 @@ function printByot(
   f.print("    }");
 }
 
+// Connect Rust 0.9 names its clients, methods and *_SPEC constants with heck 0.5.
+const heckBoundary = /[\s_]+|(?=[A-Z])(?<=[a-z]\d*)|(?=[A-Z][a-z])(?<=[A-Z]\d*)/v;
+
+function stockClientName(name: string): string {
+  return `${upperCamel(words(name, heckBoundary))}Client`;
+}
+
+function heckSnake(name: string): string {
+  return words(name, heckBoundary).join("_");
+}
+
+function clientField(serviceName: string): string {
+  return rustIdent(heckSnake(serviceName));
+}
+
 /** The generated method spec preserves streaming and idempotency metadata. */
 function methodSpecConst(serviceName: string, methodName: string): string {
-  return `${snake(serviceName).toUpperCase()}_${snake(methodName).toUpperCase()}_SPEC`;
+  return `${heckSnake(serviceName).toUpperCase()}_${heckSnake(methodName).toUpperCase()}_SPEC`;
 }
 
-/**
- * The Rust path of one message.
- *
- * A message from another proto package was generated by another invocation,
- * so its path comes from `extern_path` rather than from this package's own
- * output. `google.protobuf.Empty` is the common case.
- */
-function messagePath(
-  desc: { readonly typeName: string; readonly name: string },
+function messagePath(desc: DescMessage, options: RustOptions): string {
+  const { root, path } = rootAndPath(desc, options);
+  return `${root}::${path}`;
+}
+
+function viewPath(desc: DescMessage, options: RustOptions): string {
+  const { root, path } = rootAndPath(desc, options);
+  return `${root}::__buffa::view::${path}View<'static>`;
+}
+
+/** Buffa puts nested messages and their views under one module per parent. */
+function rootAndPath(
+  desc: DescMessage,
   options: RustOptions,
-): string {
-  const root = rootFor(desc.typeName, options);
-  return `${root}::${desc.name}`;
+): { readonly root: string; readonly path: string } {
+  const root = options.externPaths.get(desc.file.proto.package) ?? options.messagePath;
+  let path = desc.name;
+  for (let parent = desc.parent; parent !== undefined; parent = parent.parent) {
+    path = `${buffaModuleName(parent.name)}::${path}`;
+  }
+  return { root, path };
 }
 
-/** The zero-copy view type of one message, which streams are generic over. */
-function viewPath(
-  desc: { readonly typeName: string; readonly name: string },
-  options: RustOptions,
-): string {
-  const root = rootFor(desc.typeName, options);
-  return `${root}::__buffa::view::${desc.name}View<'static>`;
-}
-
-/** The module a message's package generated into. */
-function rootFor(typeName: string, options: RustOptions): string {
-  const pkg = typeName.split(".").slice(0, -1).join(".");
-  return options.externPaths.get(pkg) ?? options.messagePath;
+// Buffa's to_snake_case keeps underscores and splits only at letter-case boundaries.
+function buffaModuleName(messageName: string): string {
+  return rustIdent(
+    messageName.replaceAll(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/gv, "_").toLowerCase(),
+  );
 }
 
 /**
