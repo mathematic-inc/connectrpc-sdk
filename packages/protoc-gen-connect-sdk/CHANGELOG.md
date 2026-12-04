@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.2.1...v0.2.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **rust:** Compile facades with acronyms, nested messages or clashing names ([#67](https://github.com/mathematic-inc/connectrpc-sdk/issues/67)) ([31e2484](https://github.com/mathematic-inc/connectrpc-sdk/commit/31e2484007269ca6540041be995baa5d4c2010ea))
+
 ## [0.2.1](https://github.com/mathematic-inc/connectrpc-sdk/compare/v0.2.0...v0.2.1) (2026-12-03)
 
 
