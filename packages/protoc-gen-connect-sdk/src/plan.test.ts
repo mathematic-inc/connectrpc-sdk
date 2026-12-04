@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import type { DescService } from "@bufbuild/protobuf";
 import { compileFile } from "@bufbuild/protocompile";
 import { describe, expect, test } from "vitest";
 
 import { findCollision, planNamespaces } from "./plan.js";
+import { annotationImports } from "./testing/annotations.js";
 
 /**
  * Compiles a schema fragment and returns its services.
@@ -25,14 +24,7 @@ function servicesOf(body: string): DescService[] {
 
       ${body}
     `,
-    {
-      imports: {
-        "connectsdk/v1/annotations.proto": readFileSync(
-          new URL("../../../proto/connectsdk/v1/annotations.proto", import.meta.url),
-          "utf8",
-        ),
-      },
-    },
+    { imports: annotationImports },
   );
   return [...file.services];
 }

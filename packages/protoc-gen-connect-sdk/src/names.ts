@@ -14,7 +14,6 @@
 
 import pluralize from "pluralize";
 
-// `ExportRunID` splits after `Run` and keeps `ID` whole.
 const wordBoundary = /[\s_]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/v;
 
 /** Splits an identifier into its words, lower-cased. */
